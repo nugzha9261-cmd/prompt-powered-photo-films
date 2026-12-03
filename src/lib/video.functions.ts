@@ -5,7 +5,8 @@ import { generateVideo, GatewayError } from "@lovable.dev/ai-gateway";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { buildEditRequest, editVideoSchema, joinedEditSchema, EDIT_UPLOAD_MAX_SECONDS } from "./video-edit";
 import { buildVideoRequest, startVideoSchema } from "./video-request";
-import { CREDITS_PER_EDIT, videoCreditCost, OUT_OF_CREDITS } from "./credits";
+import { editCreditCost, videoCreditCost, OUT_OF_CREDITS } from "./credits";
+import { requirePersonalTools } from "./access";
 
 /** Atomically takes credits before a paid job; false when the balance is too low. */
 async function spend(userId: string, amount: number) {
@@ -56,6 +57,7 @@ export const startVideo = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => startVideoSchema.parse(input))
   .handler(async ({ data, context }) => {
+    await requirePersonalTools(context.supabase, context.userId);
     const cost = videoCreditCost(data.duration);
     if (!(await spend(context.userId, cost))) return outOfCredits;
     let job;
@@ -109,14 +111,16 @@ export const startEdit = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => editVideoSchema.parse(input))
   .handler(async ({ data, context }) => {
-    if (!(await spend(context.userId, CREDITS_PER_EDIT))) return outOfCredits;
+    const cost = editCreditCost(data.seconds);
+    const key = requireKey();
+    if (!(await spend(context.userId, cost))) return outOfCredits;
     const response = await fetch(`${GATEWAY_URL}/v1/videos`, {
       method: "POST",
-      headers: { Authorization: `Bearer ${requireKey()}`, "Content-Type": "application/json" },
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
       body: JSON.stringify(buildEditRequest(data)),
     });
     if (!response.ok) {
-      await refund(context.userId, CREDITS_PER_EDIT);
+      await refund(context.userId, cost);
       return { ok: false as const, error: await gatewayErrorMessage(response) };
     }
     const job = (await response.json()) as { id: string; status: JobStatus };
@@ -128,6 +132,7 @@ export const startEdit = createServerFn({ method: "POST" })
         user_id: context.userId,
         job_id: job.id,
         mode: "edit",
+        charged_credits: cost,
         prompt: data.prompt,
         duration: Math.round(data.seconds),
         aspect_ratio: data.aspectRatio,
@@ -179,7 +184,7 @@ export const syncVideo = createServerFn({ method: "POST" })
     // RLS: users can only read their own rows.
     const { data: row, error } = await context.supabase
       .from("videos")
-      .select("id, user_id, job_id, status, error, storage_path")
+      .select("id, user_id, job_id, mode, status, error, storage_path")
       .eq("id", data.id)
       .maybeSingle();
     if (error || !row) return { ok: false as const, transient: false, error: "Video not found." };
@@ -196,10 +201,14 @@ export const syncVideo = createServerFn({ method: "POST" })
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const markFailed = async (message: string) => {
-      await supabaseAdmin
-        .from("videos")
-        .update({ status: "failed", error: message, updated_at: new Date().toISOString() })
-        .eq("id", row.id);
+      const { data: changed, error: failureError } = await supabaseAdmin.rpc("fail_video_and_refund", {
+        _video_id: row.id, _message: message,
+      });
+      if (failureError) return { ok: false as const, transient: true, error: "Could not update this failed video. Please retry." };
+      if (!changed) {
+        const { data: latest } = await context.supabase.from("videos").select("status, error, storage_path").eq("id", row.id).maybeSingle();
+        if (latest) return { ok: true as const, status: latest.status as VideoStatus, progress: null, error: latest.error, storagePath: latest.storage_path };
+      }
       return {
         ok: true as const,
         status: "failed" as VideoStatus,
@@ -230,7 +239,7 @@ export const syncVideo = createServerFn({ method: "POST" })
       const blocked = job.error?.code === "moderation_blocked" || job.error?.code === "invalid_request";
       return markFailed(
         (job.error?.message ?? "The video could not be made.") +
-          (blocked ? " One of the photos may be the cause — try different photos." : ""),
+          (blocked ? row.mode === "edit" ? " Try a different source clip or subject." : " Try different source photos." : ""),
       );
     }
 

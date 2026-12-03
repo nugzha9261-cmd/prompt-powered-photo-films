@@ -1,4 +1,8 @@
 # Longer video edits
+- [x] Public video-to-video-only app; confirmed owner retains personal tools, enforced on pages and paid endpoints.
+- [x] Duration-based edit charges, unchanged Apple subscriptions and one short signup trial; new rejected edits refund atomically once.
+- [x] FFmpeg trimming verified with a real clip in-browser; signed-in owner/customer navigation, insufficient credits and phone/tablet widths verified without paid generation; 108 tests passed.
+- [ ] Final iPhone trimming and Apple purchase verification — blocked on owner publishing and testing in TestFlight; no paid edit was run for this change.
 - [x] Accept and validate clips up to 30 seconds.
 - [x] Split into supported clips, edit sequentially, join and save to account.
 - [x] Verify limits, media processing, and authenticated editing flow (real 12-second edit saved and read back in My films; 30-second section planning tested).

@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { generateSpeech, GatewayError } from "@lovable.dev/ai-gateway";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requirePersonalTools } from "./access";
 import { MOVIE_MAX_SECONDS, VOICES, movieSchema, voiceoverSchema } from "./finishing";
 
 function bytesToBase64(bytes: Uint8Array) {
@@ -19,8 +20,10 @@ function base64ToBytes(b64: string) {
 export const generateVoiceover = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => voiceoverSchema.parse(input))
-  .handler(async ({ data }) => {
-    const voice = VOICES.find((v) => v.id === data.voice)!;
+  .handler(async ({ data, context }) => {
+    await requirePersonalTools(context.supabase, context.userId);
+    const voice = VOICES.find((v) => v.id === data.voice);
+    if (!voice) throw new Error("Choose an available voice.");
     try {
       const res = await generateSpeech({
         model: "google/gemini-3.1-flash-tts-preview",
@@ -45,6 +48,7 @@ export const saveMovie = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => movieSchema.parse(input))
   .handler(async ({ data, context }) => {
+    await requirePersonalTools(context.supabase, context.userId);
     const { data: parts, error } = await context.supabase.from("videos")
       .select("id, duration, prompt, aspect_ratio, status").in("id", data.ids);
     if (error || !parts || parts.length !== data.ids.length || parts.some((p) => p.status !== "ready")) {
@@ -52,7 +56,8 @@ export const saveMovie = createServerFn({ method: "POST" })
     }
     const duration = parts.reduce((s, p) => s + p.duration, 0);
     if (duration > MOVIE_MAX_SECONDS + 1) throw new Error("Mini-movies can be at most 60 seconds.");
-    const first = parts.find((p) => p.id === data.ids[0])!;
+    const first = parts.find((p) => p.id === data.ids[0]);
+    if (!first) throw new Error("Choose finished scenes before joining.");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const id = crypto.randomUUID();
     const path = `${context.userId}/${id}.mp4`;

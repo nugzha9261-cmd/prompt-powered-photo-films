@@ -22,6 +22,7 @@ import { toast } from "sonner";
 
 import { AppHeader, StepLabel } from "@/components/app-header";
 import { AskDirectorLink } from "@/components/director/ask-director-link";
+import { personalToolsOnly } from "@/lib/personal-route";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -46,6 +47,7 @@ import {
 } from "@/lib/video-request";
 
 export const Route = createFileRoute("/_authenticated/studio")({
+  beforeLoad: personalToolsOnly,
   validateSearch: (search: Record<string, unknown>): { prompt?: string } =>
     typeof search["prompt"] === "string" ? { prompt: search["prompt"].slice(0, MAX_PROMPT_LENGTH) } : {},
   head: () => ({

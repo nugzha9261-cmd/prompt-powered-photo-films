@@ -5,6 +5,8 @@ import { z } from "zod";
 
 import { createLovableAiGatewayRunIdFetch, getLovableAiGatewayRunId, withLovableAiGatewayRunIdHeader } from "./ai/run-id";
 import { DIRECTOR_HISTORY_LIMIT, DIRECTOR_INSTRUCTIONS, DIRECTOR_MAX_MESSAGE_CHARS } from "./director";
+import { hasPersonalTools } from "./access";
+import type { Database } from "@/integrations/supabase/types";
 
 const GATEWAY_URL = "https://ai.gateway.lovable.dev/v1";
 const MODEL = "openai/gpt-6-astra";
@@ -26,8 +28,9 @@ async function verifyUser(request: Request): Promise<string | null> {
   const url = process.env["SUPABASE_URL"];
   const key = process.env["SUPABASE_PUBLISHABLE_KEY"];
   if (!url || !key) return null;
-  const supabase = createClient(url, key, {
+  const supabase = createClient<Database>(url, key, {
     global: {
+      headers: { Authorization: `Bearer ${token}` },
       // Publishable keys are opaque, not JWTs: send them as apikey only.
       fetch: (input, init) => {
         const headers = new Headers(init?.headers);
@@ -40,6 +43,7 @@ async function verifyUser(request: Request): Promise<string | null> {
   });
   const { data, error } = await supabase.auth.getClaims(token);
   if (error || !data?.claims?.sub) return null;
+  if (!(await hasPersonalTools(supabase, data.claims.sub))) return null;
   return data.claims.sub;
 }
 

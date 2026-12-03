@@ -35,7 +35,7 @@ export function CreditsBadge() {
           <DialogHeader>
             <DialogTitle className="font-display text-2xl">Your credits</DialogTitle>
             <DialogDescription>
-              You have {balance ?? 0} {balance === 1 ? "credit" : "credits"}. 5-second videos cost 2 credits; 10-second videos cost 4. One image costs 1 credit. Edits cost 1 credit per section (up to 10 seconds).
+              You have {balance ?? 0} {balance === 1 ? "credit" : "credits"}. Each video edit costs 2 credits for 3–5 seconds or 4 credits for over 5–10 seconds. Longer clips are charged per section. New accounts receive 2 trial credits once.
             </DialogDescription>
           </DialogHeader>
           {apple ? <AppleSubscriptions /> : subscription.data?.premium ? <p className="text-sm text-primary">CineFlow Premium active · clean exports</p> : null}

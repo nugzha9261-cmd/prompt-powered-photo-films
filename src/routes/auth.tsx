@@ -17,9 +17,9 @@ export const Route = createFileRoute("/auth")({
   head: () => ({
     meta: [
       { title: "Sign in — CineFlow AI" },
-      { name: "description", content: "Sign in to CineFlow AI to make photo videos and keep them all in your account." },
+      { name: "description", content: "Sign in to CineFlow AI to transform videos and keep your edits in your account." },
       { property: "og:title", content: "Sign in — CineFlow AI" },
-      { property: "og:description", content: "Your AI photo videos, saved to your own account." },
+      { property: "og:description", content: "Your AI video transformations, saved to your account." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -41,7 +41,7 @@ function AuthPage() {
   useEffect(() => setNativeApp(isNativeApp()), []);
 
   useEffect(() => {
-    if (ready && session) void navigate({ to: "/studio", replace: true });
+    if (ready && session) void navigate({ to: "/edit", replace: true });
   }, [ready, session, navigate]);
 
   const submit = async (e: FormEvent) => {
@@ -51,7 +51,7 @@ function AuthPage() {
       if (view === "signin") {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
-        await navigate({ to: "/studio" });
+        await navigate({ to: "/edit" });
       } else if (view === "signup") {
         const { data, error } = await supabase.auth.signUp({
           email,
@@ -59,9 +59,9 @@ function AuthPage() {
           options: { emailRedirectTo: window.location.origin },
         });
         if (error) throw error;
-        if (data.session) await navigate({ to: "/studio" });
+        if (data.session) await navigate({ to: "/edit" });
         else {
-          rememberAfterAuth("/studio");
+          rememberAfterAuth("/edit");
           setView("check-email");
         }
       } else if (view === "forgot") {
@@ -79,7 +79,7 @@ function AuthPage() {
   };
 
   const google = async () => {
-    rememberAfterAuth("/studio");
+    rememberAfterAuth("/edit");
     const result = await lovable.auth.signInWithOAuth("google", {
       redirect_uri: window.location.origin,
     });
@@ -88,7 +88,7 @@ function AuthPage() {
       return;
     }
     if (result.redirected) return;
-    await navigate({ to: "/studio" });
+    await navigate({ to: "/edit" });
   };
 
   const title =

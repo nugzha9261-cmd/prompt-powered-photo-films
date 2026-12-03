@@ -1,0 +1,4 @@
+# Feature boundaries
+- Personal tools require the authenticated caller's protected owner role in both page guards and server handlers; account metadata never grants access. Why: hiding navigation cannot protect paid endpoints.
+- Video edit billing sums the balanced section planner through `editCreditCost`, records each new job's charge and refunds through the service-only atomic failure transition. Why: UI and server deductions agree, and concurrent polling cannot refund twice.
+- Clip trimming uses dynamically loaded FFmpeg, never captureStream or MediaRecorder. Why: iOS and Safari lack video captureStream support.

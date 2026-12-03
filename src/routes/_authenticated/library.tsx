@@ -22,6 +22,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import { deleteVideo, downloadVideo, signedUrls } from "@/lib/video-files";
 import { syncVideo } from "@/lib/video.functions";
+import { useAuth } from "@/hooks/use-auth";
 
 export const Route = createFileRoute("/_authenticated/library")({
   head: () => ({
@@ -29,7 +30,7 @@ export const Route = createFileRoute("/_authenticated/library")({
       { title: "My films — CineFlow AI" },
       { name: "description", content: "Every AI video you've made with CineFlow AI, saved to your account." },
       { property: "og:title", content: "My films — CineFlow AI" },
-      { property: "og:description", content: "Watch, download or delete your saved photo videos." },
+      { property: "og:description", content: "Watch, download or delete your saved video transformations." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -64,6 +65,7 @@ async function fetchVideos() {
 type VideoItem = Awaited<ReturnType<typeof fetchVideos>>[number];
 
 function Library() {
+  const { isOwner } = useAuth();
   const queryClient = useQueryClient();
   const sync = useServerFn(syncVideo);
   const { data: videos, isLoading, error } = useQuery({ queryKey: ["videos"], queryFn: fetchVideos });
@@ -104,9 +106,9 @@ function Library() {
             <h1 className="font-display text-5xl sm:text-6xl">My films</h1>
             <p className="mt-2 text-sm text-muted-foreground">Every video you make is kept here.</p>
           </div>
-          <div className="flex gap-2"><Button asChild variant="outline"><Link to="/movie">Mini-movie</Link></Button><Button asChild>
-            <Link to="/studio">
-              <Plus /> New video
+          <div className="flex gap-2">{isOwner && <Button asChild variant="outline"><Link to="/movie">Mini-movie</Link></Button>}<Button asChild>
+            <Link to="/edit">
+              <Plus /> Transform video
             </Link>
           </Button></div>
         </div>
@@ -122,10 +124,10 @@ function Library() {
             <Film className="size-8 text-primary/70" />
             <p className="font-display text-3xl">No films yet</p>
             <p className="max-w-sm text-sm text-muted-foreground">
-              Head to the studio and turn your first photo into a video.
+              Upload your first clip to create a video transformation.
             </p>
             <Button asChild className="mt-2">
-              <Link to="/studio">Open the studio</Link>
+              <Link to="/edit">Transform a video</Link>
             </Button>
           </div>
         ) : (
@@ -179,7 +181,7 @@ function Library() {
                       <Button
                         size="sm"
                         variant="outline"
-                        onClick={() => void downloadVideo(v.storage_path!).catch(() => toast.error("Download failed."))}
+                        onClick={() => { if (v.storage_path) void downloadVideo(v.storage_path).catch(() => toast.error("Download failed.")); }}
                       >
                         <Download /> Download
                       </Button>

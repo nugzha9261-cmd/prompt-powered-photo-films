@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CREDITS_PER_EDIT, CREDITS_PER_VIDEO, FREE_SIGNUP_CREDITS, canAfford, SUBSCRIPTION_PLANS, videoCreditCost } from "./credits";
+import { CREDITS_PER_EDIT, CREDITS_PER_VIDEO, FREE_SIGNUP_CREDITS, canAfford, SUBSCRIPTION_PLANS, videoCreditCost, editCreditCost } from "./credits";
 
 describe("credits", () => {
   it("new accounts get exactly one 5-second trial video", () => {
@@ -11,7 +11,7 @@ describe("credits", () => {
     expect(canAfford(null, CREDITS_PER_VIDEO)).toBe(false);
   });
   it("allows generation with enough credits", () => {
-    expect(canAfford(1, CREDITS_PER_EDIT)).toBe(true);
+    expect(canAfford(2, CREDITS_PER_EDIT)).toBe(true);
   });
   it("offers weekly, monthly and 3-month plans", () => {
     expect(SUBSCRIPTION_PLANS.map((p) => [p.price, p.credits])).toEqual([
@@ -20,6 +20,17 @@ describe("credits", () => {
       ["$34.99", 180],
     ]);
   });
+});
+
+describe("video transformation charges", () => {
+  it("charges 2 credits for a 5-second edit", () => expect(editCreditCost(5)).toBe(2));
+  it("charges 4 credits for a 10-second edit", () => expect(editCreditCost(10)).toBe(4));
+  it("charges 4 credits above the 5-second boundary", () => expect(editCreditCost(5.1)).toBe(4));
+  it("charges 12 credits for three 10-second sections", () => expect(editCreditCost(30)).toBe(12));
+  it("charges the actual balanced sections of a 10.1-second edit", () => expect(editCreditCost(10.1)).toBe(6));
+  it("signup trial buys exactly one short transformation", () => expect(FREE_SIGNUP_CREDITS / editCreditCost(5)).toBe(1));
+  it("blocks transformations with 1 credit", () => expect(canAfford(1, editCreditCost(5))).toBe(false));
+  it("keeps package short-edit allowances at 6, 25 and 90", () => expect(SUBSCRIPTION_PLANS.map(p => p.credits / editCreditCost(5))).toEqual([6, 25, 90]));
 });
 
 describe("duration-based video charges", () => {

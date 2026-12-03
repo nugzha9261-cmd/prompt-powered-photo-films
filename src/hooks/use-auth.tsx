@@ -1,23 +1,25 @@
 import type { Session } from "@supabase/supabase-js";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 
 import { supabase } from "@/integrations/supabase/client";
 import { setPurchaseUser } from "@/lib/revenuecat";
+import { hasPersonalTools } from "@/lib/access";
 
 const AFTER_AUTH_KEY = "lumiere:after-auth";
 
-type AuthState = { session: Session | null; ready: boolean; signOut: () => Promise<void> };
+type AuthState = { session: Session | null; ready: boolean; isOwner: boolean; signOut: () => Promise<void> };
 
 const AuthContext = createContext<AuthState>({
   session: null,
   ready: false,
+  isOwner: false,
   signOut: async () => {},
 });
 
 /** Remember where to go once a sign-in that leaves the page (e.g. Google) comes back. */
-export function rememberAfterAuth(path: "/studio" | "/library") {
+export function rememberAfterAuth(path: "/edit" | "/library") {
   sessionStorage.setItem(AFTER_AUTH_KEY, path);
 }
 
@@ -27,6 +29,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const [session, setSession] = useState<Session | null>(null);
   const [ready, setReady] = useState(false);
+  const access = useQuery({
+    queryKey: ["personal-access", session?.user.id],
+    enabled: ready && !!session,
+    queryFn: () => session ? hasPersonalTools(supabase, session.user.id) : false,
+  });
 
   useEffect(() => {
     void supabase.auth.getSession().then(({ data }) => {
@@ -48,7 +55,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (event === "SIGNED_IN") {
           const target = sessionStorage.getItem(AFTER_AUTH_KEY);
           sessionStorage.removeItem(AFTER_AUTH_KEY);
-          if (target === "/studio" || target === "/library") void navigate({ to: target });
+          if (target === "/edit" || target === "/library") void navigate({ to: target });
         }
       }, 0);
     });
@@ -63,7 +70,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await navigate({ to: "/auth", replace: true });
   }, [navigate, queryClient]);
 
-  return <AuthContext.Provider value={{ session, ready, signOut }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ session, ready, isOwner: access.data === true, signOut }}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {

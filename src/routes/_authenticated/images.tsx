@@ -14,8 +14,10 @@ import { IMAGE_SHAPES, IMAGE_STYLES, IMAGES_PER_RUN, MAX_IMAGE_PROMPT, STUDIO_HA
 import { generateImages } from "@/lib/image.functions";
 import { preparePhoto, type Photo } from "@/lib/photo";
 import { cn } from "@/lib/utils";
+import { personalToolsOnly } from "@/lib/personal-route";
 
 export const Route = createFileRoute("/_authenticated/images")({
+  beforeLoad: personalToolsOnly,
   head: () => ({
     meta: [
       { title: "Image Lab — CineFlow AI" },

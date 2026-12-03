@@ -16,6 +16,25 @@ export async function createVideoProcessor() {
     if (await ff.exec(args) !== 0) throw new Error("Could not process this video. Try a smaller MP4 clip.");
   };
   return {
+    /** Precise byte-based cutting works without Safari's unsupported captureStream. */
+    async trim(file: Blob, start: number, seconds: number, onProgress: (p: number) => void) {
+      const report = ({ progress }: { progress: number }) => onProgress(Math.max(0, Math.min(1, progress)));
+      ff.on("progress", report);
+      try {
+        await ff.writeFile("trim-source", new Uint8Array(await file.arrayBuffer()));
+        await exec(["-ss", String(start), "-i", "trim-source", "-t", String(seconds),
+          "-map", "0:v:0", "-map", "0:a?", "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2",
+          "-c:v", "libx264", "-preset", "ultrafast", "-crf", "18", "-c:a", "aac",
+          "-movflags", "+faststart", "-y", "trimmed.mp4"]);
+        const result = await read("trimmed.mp4");
+        onProgress(1);
+        return result;
+      } finally {
+        ff.off("progress", report);
+        await ff.deleteFile("trim-source").catch(() => {});
+        await ff.deleteFile("trimmed.mp4").catch(() => {});
+      }
+    },
     async split(file: Blob, seconds: number) {
       await ff.writeFile("source", new Uint8Array(await file.arrayBuffer()));
       const parts: { file: Blob; seconds: number }[] = [];

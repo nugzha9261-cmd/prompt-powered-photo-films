@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { editImage, generateImage, GatewayError } from "@lovable.dev/ai-gateway";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requirePersonalTools } from "./access";
 import { OUT_OF_CREDITS } from "./credits";
 import { CREDITS_PER_IMAGE_RUN, IMAGES_PER_RUN, IMAGE_SHAPES, buildImagePrompt, generateImagesSchema } from "./image-lab";
 
@@ -16,6 +17,7 @@ export const generateImages = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => generateImagesSchema.parse(input))
   .handler(async ({ data, context }) => {
+    await requirePersonalTools(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: spent, error } = await supabaseAdmin.rpc("spend_credits", { _user_id: context.userId, _amount: CREDITS_PER_IMAGE_RUN });
     if (error) return { ok: false as const, error: "Could not check your credits. Please try again." };

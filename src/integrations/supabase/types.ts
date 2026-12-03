@@ -19,6 +19,7 @@ export type Database = {
           event_id: string
           received_at: string
         }
+        ComputedFields: never
         Insert: {
           event_id: string
           received_at?: string
@@ -38,6 +39,7 @@ export type Database = {
           transaction_id: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           credits: number
           environment: string
@@ -74,6 +76,7 @@ export type Database = {
           revoked: boolean
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           environment: string
           expires_at: string
@@ -110,6 +113,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           balance?: number
           created_at?: string
@@ -126,9 +130,29 @@ export type Database = {
         }
         Relationships: []
       }
+      user_roles: {
+        Row: {
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
+          user_id?: string
+        }
+        Relationships: []
+      }
       videos: {
         Row: {
           aspect_ratio: string
+          charged_credits: number
           created_at: string
           duration: number
           error: string | null
@@ -142,8 +166,10 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           aspect_ratio: string
+          charged_credits?: number
           created_at?: string
           duration: number
           error?: string | null
@@ -159,6 +185,7 @@ export type Database = {
         }
         Update: {
           aspect_ratio?: string
+          charged_credits?: number
           created_at?: string
           duration?: number
           error?: string | null
@@ -198,14 +225,18 @@ export type Database = {
         }
         Returns: string
       }
-      claim_daily_credit: { Args: never; Returns: number }
+      claim_daily_credit: { Args: Record<PropertyKey, never>; Returns: number }
+      fail_video_and_refund: {
+        Args: { _message: string; _video_id: string }
+        Returns: boolean
+      }
       spend_credits: {
         Args: { _amount: number; _user_id: string }
         Returns: number
       }
     }
     Enums: {
-      [_ in never]: never
+      app_role: "owner"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -332,6 +363,8 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      app_role: ["owner"],
+    },
   },
 } as const

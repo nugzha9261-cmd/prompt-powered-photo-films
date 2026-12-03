@@ -13,8 +13,10 @@ import {
   type DirectorThread,
 } from "@/lib/director-threads";
 import { cn } from "@/lib/utils";
+import { personalToolsOnly } from "@/lib/personal-route";
 
 export const Route = createFileRoute("/_authenticated/director")({
+  beforeLoad: personalToolsOnly,
   head: () => ({
     meta: [
       { title: "AI Director — CineFlow AI" },

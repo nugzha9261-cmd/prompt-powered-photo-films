@@ -1,5 +1,6 @@
-import { creditsKey, openPaywall } from "@/hooks/use-credits";
-import { OUT_OF_CREDITS } from "@/lib/credits";
+import { creditsKey, openPaywall, useCredits } from "@/hooks/use-credits";
+import { canAfford, editCreditCost, OUT_OF_CREDITS } from "@/lib/credits";
+import { useAuth } from "@/hooks/use-auth";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -32,9 +33,9 @@ export const Route = createFileRoute("/_authenticated/edit")({
     typeof search["prompt"] === "string" ? { prompt: search["prompt"].slice(0, MAX_PROMPT_LENGTH) } : {},
   head: () => ({
     meta: [
-      { title: "Edit a video — CineFlow AI" },
+      { title: "Transform a video — CineFlow AI" },
       { name: "description", content: "Upload a clip, say what to change, and AI edits it while keeping the rest." },
-      { property: "og:title", content: "Edit a video — CineFlow AI" },
+      { property: "og:title", content: "Transform a video — CineFlow AI" },
       { property: "og:description", content: "Change colors, add effects or swap details in your own video clips." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -82,48 +83,9 @@ function toBase64(blob: Blob) {
   });
 }
 
-function pickRecorderMime() {
-  const options = ["video/mp4", "video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"];
-  return options.find((m) => typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(m)) ?? null;
-}
-
-/** Plays the chosen part of the clip and records it in the browser, giving a new short clip. */
-async function cutClip(src: string, start: number, length: number, onProgress: (p: number) => void) {
-  const mime = pickRecorderMime();
-  if (!mime) throw new Error("Your browser can't cut videos. Try Chrome, or trim the clip in another app.");
-  const v = document.createElement("video");
-  v.src = src;
-  v.muted = true;
-  v.playsInline = true;
-  await new Promise((res, rej) => {
-    v.onloadeddata = res;
-    v.onerror = () => rej(new Error("Could not open the video for cutting."));
-  });
-  v.currentTime = start;
-  await new Promise((res) => (v.onseeked = res));
-  const capture = (v as HTMLVideoElement & { captureStream?: () => MediaStream; mozCaptureStream?: () => MediaStream });
-  const stream = capture.captureStream?.() ?? capture.mozCaptureStream?.();
-  if (!stream) throw new Error("Your browser can't cut videos. Try Chrome, or trim the clip in another app.");
-  const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 5_000_000 });
-  const chunks: Blob[] = [];
-  rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
-  const done = new Promise<Blob>((res) => (rec.onstop = () => res(new Blob(chunks, { type: mime.split(";")[0] ?? mime }))));
-  rec.start(250);
-  await v.play();
-  await new Promise<void>((res) => {
-    const tick = () => {
-      onProgress(Math.min(1, (v.currentTime - start) / length));
-      if (v.currentTime - start >= length || v.ended) return res();
-      requestAnimationFrame(tick);
-    };
-    tick();
-  });
-  v.pause();
-  rec.stop();
-  return done;
-}
-
 function EditPage() {
+  const { isOwner } = useAuth();
+  const credits = useCredits();
   const begin = useServerFn(startEdit);
   const sync = useServerFn(syncVideo);
   const saveJoined = useServerFn(saveJoinedEdit);
@@ -135,6 +97,7 @@ function EditPage() {
   const [trimStart, setTrimStart] = useState(0);
   const [trimLength, setTrimLength] = useState(EDIT_UPLOAD_MAX_SECONDS);
   const [cutting, setCutting] = useState<number | null>(null);
+  const [showTrim, setShowTrim] = useState(false);
   const search = Route.useSearch();
   const [prompt, setPrompt] = useState(search.prompt ?? "");
   const [phase, setPhase] = useState<Phase>("idle");
@@ -159,6 +122,7 @@ function EditPage() {
   const allOk = checks.length > 0 && checks.every((c) => c.ok);
   const formatOk = checks.find((c) => c.key === "format")?.ok ?? false;
   const needsCut = clip !== null && formatOk && !allOk;
+  const cost = clip && allOk ? editCreditCost(roundDuration(clip.seconds)) : 0;
 
   const loadClip = async (file: Blob, name: string) => {
     setLoading(true);
@@ -171,6 +135,7 @@ function EditPage() {
         return { file, url, mime, name, ...meta };
       });
       setTrimStart(0);
+      setShowTrim(false);
       setTrimLength(Math.max(EDIT_MIN_SECONDS, Math.min(EDIT_UPLOAD_MAX_SECONDS, Math.floor(meta.seconds * 10) / 10)));
       setResult(null);
       setPhase("idle");
@@ -186,7 +151,11 @@ function EditPage() {
     if (!clip) return;
     setCutting(0);
     try {
-      const blob = await cutClip(clip.url, trimStart, trimLength, setCutting);
+      const { createVideoProcessor } = await import("@/lib/video-processing");
+      const processor = await createVideoProcessor();
+      let blob: Blob;
+      try { blob = await processor.trim(clip.file, trimStart, trimLength, setCutting); }
+      finally { processor.close(); }
       await loadClip(blob, `cut.${blob.type.includes("mp4") ? "mp4" : "webm"}`);
       toast.success("Part cut out — check the list again.");
     } catch (e) {
@@ -206,6 +175,7 @@ function EditPage() {
       if (cancelled.current) return;
       try {
         const r = await sync({ data: { id } });
+        void queryClient.invalidateQueries({ queryKey: creditsKey });
         if (!r.ok) {
           if (r.transient && transient < 5) return pollJob(id, transient + 1);
           return fail(r.error);
@@ -229,6 +199,7 @@ function EditPage() {
 
   const generate = async () => {
     if (!clip || !allOk) return;
+    if (!canAfford(credits.data?.balance, cost)) { openPaywall(); return; }
     setPhase("starting");
     setError(null);
     setResult(null);
@@ -267,6 +238,7 @@ function EditPage() {
               await new Promise(resolve => setTimeout(resolve, 6000));
               if (cancelled.current) return;
               const r = await sync({ data: { id: job.id } });
+              void queryClient.invalidateQueries({ queryKey: creditsKey });
               if (!r.ok) {
                 if (r.transient && transient++ < 5) continue;
                 throw new Error(r.error);
@@ -325,17 +297,15 @@ function EditPage() {
   return (
     <div className="grain min-h-screen bg-background text-foreground">
       <AppHeader />
-      <main className="mx-auto grid max-w-6xl gap-12 px-6 pb-20 pt-12 lg:grid-cols-[1fr_1.1fr] lg:gap-16">
-        <section className="flex flex-col">
-          <h1 className="font-display text-5xl leading-[1.02] sm:text-6xl">
-            Edit a video<em className="text-primary">.</em>
+      <main className="mx-auto grid max-w-6xl gap-6 px-4 pb-24 pt-6 sm:px-6 lg:grid-cols-[1fr_1.1fr] lg:gap-x-12">
+        <div className="lg:col-span-2">
+          <h1 className="font-display text-4xl leading-tight sm:text-5xl">
+            Transform your video<em className="text-primary">.</em>
           </h1>
-          <p className="mt-4 max-w-md text-base text-muted-foreground">
-            Add a clip, say what should change, and the rest stays the same. We check every rule for
-            you before anything is sent.
-          </p>
-
-          <div className="mt-9 space-y-7">
+          <p className="mt-2 text-sm text-muted-foreground">A new look for your original clip.</p>
+        </div>
+        <section className="order-2 flex min-w-0 flex-col lg:order-1">
+          <div className="space-y-6">
             <div>
               <StepLabel n={1}>Your clip</StepLabel>
               <input
@@ -351,10 +321,10 @@ function EditPage() {
                 }}
               />
               <div className="flex flex-wrap gap-2">
-                <Button variant="outline" disabled={busy || loading} onClick={() => input.current?.click()}>
+                <Button variant="outline" disabled={busy || loading || cutting !== null} onClick={() => input.current?.click()}>
                   {loading ? <Loader2 className="animate-spin" /> : <Upload />} Upload a video
                 </Button>
-                <Button variant="outline" disabled={busy || loading} onClick={() => setShowLibrary((s) => !s)}>
+                <Button variant="outline" disabled={busy || loading || cutting !== null} onClick={() => setShowLibrary((s) => !s)}>
                   <Library /> From My films
                 </Button>
               </div>
@@ -382,7 +352,7 @@ function EditPage() {
                 <StepLabel n={2}>Checklist</StepLabel>
                 <ul className="space-y-1.5 rounded-md border border-border bg-card p-3">
                   {checks.map((c) => (
-                    <li key={c.key} className="flex items-center gap-2 text-sm">
+                    <li key={c.key} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
                       {c.ok ? (
                         <CheckCircle2 className="size-4 shrink-0 text-primary" />
                       ) : (
@@ -401,7 +371,12 @@ function EditPage() {
                   )}
                 </ul>
 
-                {needsCut && (
+                {formatOk && clip.seconds >= EDIT_MIN_SECONDS && !needsCut && (
+                  <Button className="mt-3" variant="outline" disabled={busy || cutting !== null} onClick={() => setShowTrim(s => !s)}>
+                    <Scissors />{showTrim ? "Close trim" : "Trim clip"}
+                  </Button>
+                )}
+                {(needsCut || showTrim) && clip.seconds >= EDIT_MIN_SECONDS && (
                   <div className="mt-3 space-y-4 rounded-md border border-primary/50 bg-accent p-4">
                     <p className="flex items-center gap-2 text-sm font-medium">
                       <Scissors className="size-4 text-primary" /> Pick the part to edit
@@ -416,7 +391,7 @@ function EditPage() {
                         step={0.1}
                         value={[Math.min(trimStart, maxStart)]}
                         onValueChange={([v]) => setTrimStart(v ?? 0)}
-                        disabled={cutting !== null || maxStart === 0}
+                        disabled={busy || cutting !== null || maxStart === 0}
                         aria-label="Start time"
                       />
                     </div>
@@ -432,17 +407,15 @@ function EditPage() {
                           setTrimLength(len);
                           setTrimStart((s) => Math.min(s, Math.max(0, roundDuration(clip.seconds - len))));
                         }}
-                        disabled={cutting !== null}
+                        disabled={busy || cutting !== null}
                         aria-label="Length"
                       />
                     </div>
-                    <Button onClick={doCut} disabled={cutting !== null || clip.seconds < EDIT_MIN_SECONDS}>
+                    <Button onClick={doCut} disabled={busy || cutting !== null || clip.seconds < EDIT_MIN_SECONDS}>
                       {cutting !== null ? <Loader2 className="animate-spin" /> : <Scissors />}
                       {cutting !== null ? `Cutting… ${Math.round(cutting * 100)}%` : "Cut this part"}
                     </Button>
-                    <p className="text-xs text-muted-foreground">
-                      Cutting plays the part once in real time, so it takes as long as the part itself.
-                    </p>
+
                   </div>
                 )}
               </div>
@@ -451,7 +424,7 @@ function EditPage() {
             <div>
               <div className="flex flex-wrap items-baseline justify-between gap-x-3">
                 <StepLabel n={3}>What should change?</StepLabel>
-                <AskDirectorLink />
+                {isOwner && <AskDirectorLink />}
               </div>
               <Textarea
                 value={prompt}
@@ -464,15 +437,15 @@ function EditPage() {
               />
               <div className="mt-2 flex flex-wrap gap-2">
                 {IDEAS.map((idea) => (
-                  <button
+                  <Button
                     key={idea}
                     type="button"
                     disabled={busy}
                     onClick={() => setPrompt(idea)}
-                    className="rounded-full border border-border px-3 py-1 text-xs text-muted-foreground transition-colors hover:border-primary hover:text-foreground disabled:opacity-50"
+                    variant="outline" size="sm" className="h-auto whitespace-normal text-left"
                   >
                     {idea}
-                  </button>
+                  </Button>
                 ))}
               </div>
               <p className="mt-2 text-xs text-muted-foreground">
@@ -483,16 +456,18 @@ function EditPage() {
             <Button
               size="lg"
               className="h-12 w-full text-base font-semibold"
-              disabled={busy || !allOk || prompt.trim().length < 3}
+              disabled={busy || cutting !== null || credits.isPending || !allOk || prompt.trim().length < 3}
               onClick={generate}
             >
               {busy ? <Loader2 className="animate-spin" /> : <Sparkles />}
-              {busy ? "Editing your video…" : !clip ? "Add a clip first" : !allOk ? "Fix the checklist first" : "Edit my video"}
+              {busy ? "Transforming…" : !clip ? "Add a clip first" : !allOk ? "Check your clip" : !canAfford(credits.data?.balance, cost) ? `Get credits · ${cost} needed` : `Transform · ${cost} credits`}
             </Button>
+            <p className="text-xs text-muted-foreground">2 credits for 3–5s · 4 for over 5–10s · longer clips charged per section.</p>
+            <p className="text-xs text-muted-foreground">The video provider may reject some subjects, including photorealistic minors. Rejected edits return their charged credits.</p>
           </div>
         </section>
 
-        <section aria-live="polite" className="lg:pt-4">
+        <section aria-live="polite" className="order-1 min-w-0 lg:order-2">
           <div className="sprockets rounded-sm bg-film px-4 py-6 shadow-2xl lg:sticky lg:top-6">
             <div className="relative mx-auto flex aspect-video w-full items-center justify-center overflow-hidden rounded-sm bg-muted">
               {result ? (
@@ -517,9 +492,9 @@ function EditPage() {
                   )}
                 </>
               ) : (
-                <div className="flex flex-col items-center gap-3 p-8 text-center text-muted-foreground">
+                <div className="flex flex-col items-center gap-3 p-4 text-center text-muted-foreground">
                   <Film className="size-8 text-primary/70" />
-                  <p className="font-display text-2xl text-foreground">Your edit appears here</p>
+                  <p className="font-display text-xl text-foreground">Your video</p>
                   <p className="max-w-xs text-sm">MP4, WebM or MOV · 3–30 seconds · up to 40 MB</p>
                 </div>
               )}
@@ -580,19 +555,19 @@ function LibraryPicker({ onPick }: { onPick: (path: string) => void }) {
   return (
     <div className="mt-3 grid grid-cols-3 gap-2">
       {data.map((v) => (
-        <button
+        <Button
           key={v.id}
           type="button"
           title={v.prompt}
-          onClick={() => onPick(v.storage_path!)}
-          className="flex aspect-video items-center justify-center overflow-hidden rounded-sm border border-border bg-card hover:border-primary"
+          onClick={() => { if (v.storage_path) onPick(v.storage_path); }}
+          variant="outline" className="flex aspect-video h-auto items-center justify-center overflow-hidden rounded-sm p-0"
         >
           {v.poster ? (
             <img src={v.poster} alt={v.prompt} className="size-full object-cover" />
           ) : (
             <span className="line-clamp-3 p-1 text-[10px] text-muted-foreground">{v.prompt}</span>
           )}
-        </button>
+        </Button>
       ))}
     </div>
   );

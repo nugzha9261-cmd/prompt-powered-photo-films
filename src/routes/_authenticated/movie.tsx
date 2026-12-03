@@ -13,8 +13,10 @@ import { MOVIE_MAX_SCENES, MOVIE_MAX_SECONDS, MOVIE_MIN_SCENES, movieLengthOk } 
 import { saveMovie } from "@/lib/finishing.functions";
 import { cn } from "@/lib/utils";
 import { signedUrls } from "@/lib/video-files";
+import { personalToolsOnly } from "@/lib/personal-route";
 
 export const Route = createFileRoute("/_authenticated/movie")({
+  beforeLoad: personalToolsOnly,
   head: () => ({
     meta: [
       { title: "Mini-movie maker — CineFlow AI" },

@@ -14,9 +14,13 @@ const LINKS = [
   { to: "/director", label: "AI Director" },
   { to: "/library", label: "My films" },
 ] as const;
+const PUBLIC_LINKS = [
+  { to: "/edit", label: "Transform" },
+  { to: "/library", label: "My films" },
+] as const;
 
 export function AppHeader() {
-  const { session, ready, signOut } = useAuth();
+  const { session, ready, signOut, isOwner } = useAuth();
 
   return (
     <header className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 pt-3 sm:flex sm:justify-between sm:gap-4 sm:px-6 sm:pt-8">
@@ -27,7 +31,7 @@ export function AppHeader() {
       <nav className="flex shrink-0 items-center gap-1 whitespace-nowrap text-sm">
         {ready && session ? (
           <>
-            {LINKS.map((l) => (
+            {(isOwner ? LINKS : PUBLIC_LINKS).map((l) => (
               <Link key={l.to} to={l.to}
                 className="hidden rounded-sm px-2 py-1.5 text-muted-foreground transition-colors hover:text-foreground sm:inline lg:px-3"
                 activeProps={{ className: "text-foreground" }}>
