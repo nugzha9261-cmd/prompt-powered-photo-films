@@ -7,6 +7,7 @@ import { onPaywall, useCredits } from "@/hooks/use-credits";
 import { AppleSubscriptions } from "./apple-subscriptions";
 import { supportsApplePurchases } from "@/lib/revenuecat";
 import { useSubscription } from "@/hooks/use-subscription";
+import { formatCredits, FREE_SIGNUP_CREDITS, editCreditCost } from "@/lib/credits";
 
 export function CreditsBadge() {
   const { data } = useCredits();
@@ -28,14 +29,14 @@ export function CreditsBadge() {
         aria-label="Your credits"
       >
         <Film className="size-3.5" />
-        {balance ?? "–"} <span className="hidden sm:inline">{balance === 1 ? "credit" : "credits"}</span>
+        {balance == null ? "–" : formatCredits(balance)} <span className="hidden sm:inline">credits</span>
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="font-display text-2xl">Your credits</DialogTitle>
             <DialogDescription>
-              You have {balance ?? 0} {balance === 1 ? "credit" : "credits"}. Each video edit costs 2 credits for 3–5 seconds or 4 credits for over 5–10 seconds. Longer clips are charged per section. New accounts receive 2 trial credits once.
+              You have {formatCredits(balance ?? 0)} credits. Edits up to 5 seconds cost {formatCredits(editCreditCost(5))} credits; over 5 and up to 10 seconds cost {formatCredits(editCreditCost(10))} credits. Minimum clip length is 3 seconds. Longer clips are charged per section. New accounts receive {formatCredits(FREE_SIGNUP_CREDITS)} trial credits once.
             </DialogDescription>
           </DialogHeader>
           {apple ? <AppleSubscriptions /> : subscription.data?.premium ? <p className="text-sm text-primary">CineFlow Premium active · clean exports</p> : null}

@@ -9,7 +9,9 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/hooks/use-auth";
 import { creditsKey } from "@/hooks/use-credits";
 import { subscriptionKey, useSubscription } from "@/hooks/use-subscription";
-import { SUBSCRIPTION_PLANS } from "@/lib/credits";
+import { SUBSCRIPTION_PLANS, formatCredits, editCreditCost } from "@/lib/credits";
+import { cn } from "@/lib/utils";
+import { PlanDetails } from "./plan-details";
 import { getPaymentDelivery } from "@/lib/subscriptions.functions";
 import { loadApplePackages, manageAppleSubscription, purchaseApplePackage, purchaseWasCancelled, restoreApplePurchases } from "@/lib/revenuecat";
 
@@ -58,7 +60,7 @@ export function AppleSubscriptions() {
         const result = await delivery({ data: { transactionId: pending } });
         if (!cancelled && result.delivered) {
           await refresh();
-          if (!cancelled) { setPending(null); toast.success(`${result.credits} credits added to your account.`); }
+          if (!cancelled) { setPending(null); toast.success(`${formatCredits(result.credits)} credits added to your account.`); }
         }
       } catch { /* Keep pending; don't invite a second charge when verification is delayed. */ }
     };
@@ -104,14 +106,15 @@ export function AppleSubscriptions() {
 
   return <section className="space-y-4 border-t border-border pt-4" aria-label="Apple subscriptions">
     <h2 className="font-display text-xl">CineFlow Premium</h2>
+    <p className="text-sm text-muted-foreground">Up to 5 seconds · {formatCredits(editCreditCost(5))} credits<br />Over 5 and up to 10 seconds · {formatCredits(editCreditCost(10))} credits</p>
     {subscription.data?.premium && <p className="flex items-center gap-2 text-sm text-primary"><Check className="size-4" />Premium active · clean exports</p>}
     {pending && <p role="status" className="flex items-start gap-2 text-sm text-muted-foreground"><Loader2 className="mt-0.5 size-4 shrink-0 animate-spin" />Apple purchase completed. Your credits are awaiting confirmation; don’t purchase again.</p>}
     {subscription.isError && <p role="alert" className="text-sm text-destructive">Couldn't check your subscription. <Button variant="link" size="sm" onClick={() => void subscription.refetch()}>Retry</Button></p>}
     {!subscription.data?.checkoutReady && !subscription.isPending && !subscription.isError && <p className="text-sm text-muted-foreground">New subscriptions are currently unavailable.</p>}
-    {subscription.data?.checkoutReady && !loading && !packages.length && <div className="space-y-2 opacity-70">
-      {SUBSCRIPTION_PLANS.map((plan) => <div key={plan.id} className="flex items-center justify-between gap-3 rounded-md border border-border bg-card p-3">
-        <div className="min-w-0"><p className="font-medium">{plan.label}</p><p className="text-xs text-muted-foreground">{plan.credits} credits / {plan.period} · {plan.price}</p></div>
-        <Button size="sm" variant="outline" disabled={Boolean(busy)} onClick={() => void load()}><RefreshCw />Retry</Button>
+    {subscription.data?.checkoutReady && !loading && !packages.length && <div className="space-y-3">
+      {SUBSCRIPTION_PLANS.map((plan) => <div key={plan.id} className={cn("flex flex-wrap items-center justify-between gap-3 rounded-md border bg-card p-4", plan.id === "cineflow_weekly" ? "border-primary bg-primary/5" : "border-border")}>
+        <PlanDetails plan={plan} price={plan.price} period={plan.period} />
+        <Button size="sm" variant={plan.id === "cineflow_weekly" ? "default" : "outline"} disabled={Boolean(busy)} onClick={() => void load()}><RefreshCw />Retry</Button>
       </div>)}
     </div>}
     {subscription.data?.checkoutReady && (loading ? <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" />Loading Apple prices…</p> : <div className="space-y-2">
@@ -120,10 +123,10 @@ export function AppleSubscriptions() {
         const period = pack?.product.subscriptionPeriod ? PERIODS[pack.product.subscriptionPeriod] : undefined;
         if (!pack || !period) return null;
         const active = subscription.data?.premium && subscription.data.productId === plan.id;
-        return <div key={plan.id} className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-card p-3">
-          <div className="min-w-0"><p className="font-medium">{plan.label}{plan.badge && <span className="ml-2 text-xs text-primary">{plan.badge}</span>}</p><p className="text-xs text-muted-foreground">{plan.credits} credits / {period} · {pack.product.priceString} / {period}</p></div>
-          <Button size="sm" disabled={Boolean(busy || pending || active)} onClick={() => void buy(pack)}>
-            {busy === plan.id ? <Loader2 className="animate-spin" /> : active ? <Check /> : <CreditCard />}{active ? "Current plan" : "Subscribe"}
+        return <div key={plan.id} className={cn("flex flex-wrap items-center justify-between gap-3 rounded-md border bg-card p-4", plan.id === "cineflow_weekly" ? "border-primary bg-primary/5" : "border-border")}>
+          <PlanDetails plan={plan} price={pack.product.priceString} period={period} />
+          <Button size="sm" variant={plan.id === "cineflow_weekly" ? "default" : "outline"} disabled={Boolean(busy || pending || active)} onClick={() => void buy(pack)}>
+            {busy === plan.id ? <Loader2 className="animate-spin" /> : active ? <Check /> : <CreditCard />}{active ? "Current plan" : plan.id === "cineflow_weekly" ? "Start Weekly" : "Subscribe"}
           </Button>
         </div>;
       })}
@@ -133,7 +136,7 @@ export function AppleSubscriptions() {
       <Button size="sm" variant="outline" disabled={Boolean(busy)} onClick={() => void restore()}>{busy === "restore" ? <Loader2 className="animate-spin" /> : <RotateCcw />}Restore Purchases</Button>
       <Button size="sm" variant="ghost" disabled={Boolean(busy)} onClick={() => void manage()}><ExternalLink />Manage Subscription</Button>
     </div>
-    <p className="text-xs leading-5 text-muted-foreground">Payment is charged to your Apple account. Subscriptions renew automatically unless canceled at least 24 hours before the current period ends. Your account is charged for renewal within 24 hours before that period ends. Manage or cancel in Apple account settings. Credits are granted for each paid period, carry over, and remain after refunds. Video edits cost 2 credits for 3–5 seconds or 4 credits for over 5–10 seconds; longer clips are charged per section. Restoring does not grant credits again.</p>
+    <p className="text-xs leading-5 text-muted-foreground">Payment is charged to your Apple account. Subscriptions renew automatically unless canceled at least 24 hours before the current period ends. Your account is charged for renewal within 24 hours before that period ends. Manage or cancel in Apple account settings. Credits are granted for each paid period, carry over, and remain after refunds. Longer clips are charged per section. Restoring does not grant credits again.</p>
     <div className="flex flex-wrap gap-4 text-xs text-muted-foreground"><Link className="underline" to="/privacy">Privacy policy</Link><Link className="underline" to="/terms">Terms of use</Link><Link className="underline" to="/support">Support</Link></div>
   </section>;
 }

@@ -1,3 +1,9 @@
+# Weekly paywall and credit denomination
+- [x] Recommend and visually prioritize Weekly; retain honest renewal pricing and video allowances.
+- [x] Display all customer-facing balances, grants and costs in consistent larger units without changing purchasing power.
+- [x] Clarify up-to-5-second and up-to-10-second pricing; user confirmed retaining longer uploads with section-based charges.
+- [x] Verify credit conversion/payment/edit rules (42 tests), real signed-in credit screen, phone width and native-availability paywall preview; no purchase was made.
+
 # Longer video edits
 - [x] Public video-to-video-only app; confirmed owner retains personal tools, enforced on pages and paid endpoints.
 - [x] Duration-based edit charges, unchanged Apple subscriptions and one short signup trial; new rejected edits refund atomically once.

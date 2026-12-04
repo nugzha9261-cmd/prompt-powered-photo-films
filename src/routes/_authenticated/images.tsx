@@ -9,8 +9,8 @@ import { AppHeader, StepLabel } from "@/components/app-header";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { creditsKey, openPaywall } from "@/hooks/use-credits";
-import { OUT_OF_CREDITS } from "@/lib/credits";
-import { IMAGE_SHAPES, IMAGE_STYLES, IMAGES_PER_RUN, MAX_IMAGE_PROMPT, STUDIO_HANDOFF_KEY, type ImageShape } from "@/lib/image-lab";
+import { OUT_OF_CREDITS, formatCredits } from "@/lib/credits";
+import { CREDITS_PER_IMAGE_RUN, IMAGE_SHAPES, IMAGE_STYLES, IMAGES_PER_RUN, MAX_IMAGE_PROMPT, STUDIO_HANDOFF_KEY, type ImageShape } from "@/lib/image-lab";
 import { generateImages } from "@/lib/image.functions";
 import { preparePhoto, type Photo } from "@/lib/photo";
 import { cn } from "@/lib/utils";
@@ -23,7 +23,7 @@ export const Route = createFileRoute("/_authenticated/images")({
       { title: "Image Lab — CineFlow AI" },
       { name: "description", content: "Create AI images from text or remix your own photo, then turn them into videos." },
       { property: "og:title", content: "Image Lab — CineFlow AI" },
-      { property: "og:description", content: "Text-to-image and photo remix, one image per credit." },
+      { property: "og:description", content: "Create a still from text or remix a photo for your next film." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -90,7 +90,7 @@ function ImageLab() {
       <main className="mx-auto max-w-5xl px-4 pb-10 pt-5 sm:px-6 sm:pb-20 sm:pt-12">
         <h1 className="font-display text-4xl sm:text-6xl">Image Lab<em className="text-primary">.</em></h1>
         <p className="mt-2 max-w-lg text-sm text-muted-foreground sm:text-base">
-          Describe a scene or remix your own photo. Each image costs 1 credit.
+          Describe a scene or remix your own photo. Each image costs {formatCredits(CREDITS_PER_IMAGE_RUN)} credits.
         </p>
 
         <div className="mt-6 space-y-6">
@@ -141,7 +141,7 @@ function ImageLab() {
 
           <Button size="lg" className="h-12 w-full text-base font-semibold sm:w-auto" disabled={busy || prompt.trim().length < 3} onClick={() => void create()}>
             {busy ? <Loader2 className="animate-spin" /> : <Sparkles />}
-            {busy ? "Creating image…" : "Create image · 1 credit"}
+            {busy ? "Creating image…" : `Create image · ${formatCredits(CREDITS_PER_IMAGE_RUN)} credits`}
           </Button>
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         </div>

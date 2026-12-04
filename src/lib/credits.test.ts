@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { CREDITS_PER_EDIT, CREDITS_PER_VIDEO, FREE_SIGNUP_CREDITS, canAfford, SUBSCRIPTION_PLANS, videoCreditCost, editCreditCost } from "./credits";
+import { CREDITS_PER_EDIT, CREDITS_PER_VIDEO, FREE_SIGNUP_CREDITS, canAfford, SUBSCRIPTION_PLANS, videoCreditCost, editCreditCost, displayCredits } from "./credits";
 
 describe("credits", () => {
+  it("denominates weekly allowance as 512 credits", () => expect(displayCredits(SUBSCRIPTION_PLANS[0]?.credits ?? 0)).toBe(512));
+  it("denominates the $14.99 monthly allowance as 1600 credits", () => expect(displayCredits(SUBSCRIPTION_PLANS.find(p => p.price === "$14.99")?.credits ?? 0)).toBe(1600));
+  it("denominates quarterly allowance as 3840 credits", () => expect(displayCredits(SUBSCRIPTION_PLANS[2]?.credits ?? 0)).toBe(3840));
+  it("displays a short edit charge of 128 credits", () => expect(displayCredits(editCreditCost(5))).toBe(128));
+  it("displays a long edit charge of 256 credits", () => expect(displayCredits(editCreditCost(10))).toBe(256));
+  it("preserves existing balance purchasing power", () => expect(displayCredits(462) / displayCredits(editCreditCost(5))).toBe(231));
+  it("preserves one free short trial", () => expect(displayCredits(FREE_SIGNUP_CREDITS)).toBe(128));
   it("new accounts get exactly one 5-second trial video", () => {
     expect(FREE_SIGNUP_CREDITS).toBe(2);
     expect(FREE_SIGNUP_CREDITS / CREDITS_PER_VIDEO).toBe(1);

@@ -1,5 +1,5 @@
 import { creditsKey, openPaywall, useCredits } from "@/hooks/use-credits";
-import { canAfford, editCreditCost, OUT_OF_CREDITS } from "@/lib/credits";
+import { canAfford, editCreditCost, OUT_OF_CREDITS, formatCredits } from "@/lib/credits";
 import { useAuth } from "@/hooks/use-auth";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, createFileRoute } from "@tanstack/react-router";
@@ -460,9 +460,10 @@ function EditPage() {
               onClick={generate}
             >
               {busy ? <Loader2 className="animate-spin" /> : <Sparkles />}
-              {busy ? "Transforming…" : !clip ? "Add a clip first" : !allOk ? "Check your clip" : !canAfford(credits.data?.balance, cost) ? `Get credits · ${cost} needed` : `Transform · ${cost} credits`}
+              {busy ? "Transforming…" : !clip ? "Add a clip first" : !allOk ? "Check your clip" : !canAfford(credits.data?.balance, cost) ? `Get credits · ${formatCredits(cost)} needed` : `Transform · ${formatCredits(cost)} credits`}
             </Button>
-            <p className="text-xs text-muted-foreground">2 credits for 3–5s · 4 for over 5–10s · longer clips charged per section.</p>
+            <p className="text-sm text-muted-foreground">Up to 5 seconds · {formatCredits(editCreditCost(5))} credits<br />Over 5 and up to 10 seconds · {formatCredits(editCreditCost(10))} credits</p>
+            <p className="text-xs text-muted-foreground">Minimum 3 seconds. Longer uploads are edited in sections and charged per section.</p>
             <p className="text-xs text-muted-foreground">The video provider may reject some subjects, including photorealistic minors. Rejected edits return their charged credits.</p>
           </div>
         </section>
@@ -495,7 +496,8 @@ function EditPage() {
                 <div className="flex flex-col items-center gap-3 p-4 text-center text-muted-foreground">
                   <Film className="size-8 text-primary/70" />
                   <p className="font-display text-xl text-foreground">Your video</p>
-                  <p className="max-w-xs text-sm">MP4, WebM or MOV · 3–30 seconds · up to 40 MB</p>
+                  <p className="max-w-xs text-sm">Edit clips up to 5 or up to 10 seconds</p>
+                  <p className="max-w-xs text-xs">MP4, WebM or MOV · up to 40 MB. Longer uploads up to 30 seconds use multiple sections.</p>
                 </div>
               )}
             </div>
