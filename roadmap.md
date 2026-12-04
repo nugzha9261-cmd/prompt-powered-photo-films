@@ -47,3 +47,6 @@
 - [x] Password visibility on sign-in, signup and recovery.
 - [x] Payment initialization cannot block Retry forever; 30-second price wait and stage-specific errors tested.
 - [ ] TestFlight payment loading and purchase check — blocked on owner publishing and testing on iPhone.
+
+# Safer subscription allowances
+- [x] Reduce future paid-period grants to 8/25/60; keep prices, existing balances and rollover unchanged; align disclosures; transactional database award checks and 48 focused tests passed; signed-in phone credit screen and terms verified.

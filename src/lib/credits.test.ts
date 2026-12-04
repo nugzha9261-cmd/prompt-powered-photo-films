@@ -15,9 +15,9 @@ describe("credits", () => {
   });
   it("offers weekly, monthly and 3-month plans", () => {
     expect(SUBSCRIPTION_PLANS.map((p) => [p.price, p.credits])).toEqual([
-      ["$4.99", 12],
-      ["$14.99", 50],
-      ["$34.99", 180],
+      ["$4.99", 8],
+      ["$14.99", 25],
+      ["$34.99", 60],
     ]);
   });
 });
@@ -30,7 +30,7 @@ describe("video transformation charges", () => {
   it("charges the actual balanced sections of a 10.1-second edit", () => expect(editCreditCost(10.1)).toBe(6));
   it("signup trial buys exactly one short transformation", () => expect(FREE_SIGNUP_CREDITS / editCreditCost(5)).toBe(1));
   it("blocks transformations with 1 credit", () => expect(canAfford(1, editCreditCost(5))).toBe(false));
-  it("keeps package short-edit allowances at 6, 25 and 90", () => expect(SUBSCRIPTION_PLANS.map(p => p.credits / editCreditCost(5))).toEqual([6, 25, 90]));
+  it("keeps package short-edit allowances at 4, 12 and 30", () => expect(SUBSCRIPTION_PLANS.map(p => Math.floor(p.credits / editCreditCost(5)))).toEqual([4, 12, 30]));
 });
 
 describe("duration-based video charges", () => {

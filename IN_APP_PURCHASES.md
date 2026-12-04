@@ -11,11 +11,11 @@ Apple purchase integration is implemented with RevenueCat's Capacitor SDK. Check
 
 | Product ID | Duration | Target USD price | Credits per paid period |
 | --- | --- | --- | --- |
-| cineflow_weekly | 1 week | $4.99 | 12 |
-| cineflow_monthly | 1 month | $14.99 | 50 |
-| cineflow_quarterly | 3 months | $34.99 | 180 |
+| cineflow_weekly | 1 week | $4.99 | 8 |
+| cineflow_monthly | 1 month | $14.99 | 25 |
+| cineflow_quarterly | 3 months | $34.99 | 60 |
 
-5. Set regional availability, localized names/descriptions, prices, and subscription review screenshots. Local prices/taxes may vary. The quarterly allowance is 180 per three-month payment, not per month.
+5. Set regional availability, localized names/descriptions, prices, and subscription review screenshots. Local prices/taxes may vary. The quarterly allowance is 60 per three-month payment, not per month.
 
 ## 2. Connect RevenueCat to Apple
 
@@ -73,7 +73,7 @@ SDK guide: https://www.revenuecat.com/docs/getting-started/installation/capacito
 2. In Xcode choose the app target → Signing & Capabilities → + Capability → In-App Purchase. Check Swift version is at least 5.0. Run and upload to TestFlight.
 3. Configure Apple's sandbox testers as needed and enable the controlled sandbox handling above. TestFlight purchases use Apple's test environment, not real charges. Local Xcode StoreKit configuration files do not necessarily send real RevenueCat webhooks; use sandbox/TestFlight for delivery verification.
 4. Test each plan, accelerated renewal, cancellation, restore, reinstall, account switching, duplicate webhook events, failed payments, refunds and credit spending. Confirm the wrong CineFlow account cannot take another account's Apple subscription.
-5. Confirm exactly 12/50/180 paid-period credits appear in the signed-in account, not just in a success message. Restore must not increase the balance. Refund must retain credits and remove premium access.
+5. Confirm exactly 8/25/60 paid-period credits appear in the signed-in account, not just in a success message. Restore must not increase the balance. Refund must retain credits and remove premium access.
 6. Submit the first subscriptions with the app version and provide review screenshots and a working reviewer account. Deleting a CineFlow account does not cancel its Apple subscription.
 
 ## 6. Add Android

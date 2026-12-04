@@ -9,10 +9,10 @@ const event: RevenueCatEvent = {
 };
 
 describe("verified subscription payments", () => {
-  it.each([["cineflow_weekly", 12], ["cineflow_monthly", 50], ["cineflow_quarterly", 180]])("grants %s its paid-period credits", (product, credits) => {
+  it.each([["cineflow_weekly", 8], ["cineflow_monthly", 25], ["cineflow_quarterly", 60]])("grants %s its paid-period credits", (product, credits) => {
     expect(subscriptionEvent({ ...event, product_id: String(product) })?.credits).toBe(credits);
   });
-  it("grants a paid renewal its allowance", () => expect(subscriptionEvent({ ...event, type: "RENEWAL" })?.credits).toBe(12));
+  it("grants a paid renewal its allowance", () => expect(subscriptionEvent({ ...event, type: "RENEWAL" })?.credits).toBe(8));
   it("does not grant trial or zero-price purchase credits", () => {
     expect(subscriptionEvent({ ...event, period_type: "TRIAL" })?.credits).toBe(0);
     expect(subscriptionEvent({ ...event, price: 0 })?.credits).toBe(0);
@@ -31,13 +31,13 @@ describe("verified subscription payments", () => {
   });
   it("isolates sandbox events unless explicitly enabled", () => {
     expect(subscriptionEvent({ ...event, environment: "SANDBOX" })).toBeNull();
-    expect(subscriptionEvent({ ...event, environment: "SANDBOX" }, true)?.credits).toBe(12);
+    expect(subscriptionEvent({ ...event, environment: "SANDBOX" }, true)?.credits).toBe(8);
   });
   it("bounds event input", () => expect(revenueCatEventSchema.safeParse({ api_version: "1.0", event: { ...event, event_timestamp_ms: -1 } }).success).toBe(false));
 });
 
 describe("subscription policy", () => {
-  it("carries unused paid credits over on renewal", () => expect(subscriptionCreditBalance(7, 50)).toBe(57));
+  it("carries unused paid credits over on renewal", () => expect(subscriptionCreditBalance(7, 25)).toBe(32));
   it("keeps credits after a refund", () => expect(subscriptionCreditBalance(37, 0, true)).toBe(37));
   it("ends premium access on refund even before expiration", () => {
     const refundEvent = { ...event, type: "CANCELLATION", cancel_reason: "CUSTOMER_SUPPORT", price: -4.99 };
