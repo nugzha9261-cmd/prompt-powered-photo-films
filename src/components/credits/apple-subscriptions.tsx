@@ -111,26 +111,23 @@ export function AppleSubscriptions() {
     {pending && <p role="status" className="flex items-start gap-2 text-sm text-muted-foreground"><Loader2 className="mt-0.5 size-4 shrink-0 animate-spin" />Apple purchase completed. Your credits are awaiting confirmation; don’t purchase again.</p>}
     {subscription.isError && <p role="alert" className="text-sm text-destructive">Couldn't check your subscription. <Button variant="link" size="sm" onClick={() => void subscription.refetch()}>Retry</Button></p>}
     {!subscription.data?.checkoutReady && !subscription.isPending && !subscription.isError && <p className="text-sm text-muted-foreground">New subscriptions are currently unavailable.</p>}
-    {subscription.data?.checkoutReady && !loading && !packages.length && <div className="space-y-3">
-      {SUBSCRIPTION_PLANS.map((plan) => <div key={plan.id} className={cn("flex flex-wrap items-center justify-between gap-3 rounded-md border bg-card p-4", plan.id === "cineflow_weekly" ? "border-primary bg-primary/5" : "border-border")}>
-        <PlanDetails plan={plan} price={plan.price} period={plan.period} />
-        <Button size="sm" variant={plan.id === "cineflow_weekly" ? "default" : "outline"} disabled={Boolean(busy)} onClick={() => void load()}><RefreshCw />Retry</Button>
-      </div>)}
-    </div>}
-    {subscription.data?.checkoutReady && (loading ? <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" />Loading Apple prices…</p> : <div className="space-y-2">
+    {subscription.data?.checkoutReady && <div className="space-y-2">
       {SUBSCRIPTION_PLANS.map((plan) => {
         const pack = packages.find((item) => item.product.identifier === plan.id);
         const period = pack?.product.subscriptionPeriod ? PERIODS[pack.product.subscriptionPeriod] : undefined;
-        if (!pack || !period) return null;
+        const ready = pack && period ? pack : null;
         const active = subscription.data?.premium && subscription.data.productId === plan.id;
-        return <div key={plan.id} className={cn("flex flex-wrap items-center justify-between gap-3 rounded-md border bg-card p-4", plan.id === "cineflow_weekly" ? "border-primary bg-primary/5" : "border-border")}>
-          <PlanDetails plan={plan} price={pack.product.priceString} period={period} />
-          <Button size="sm" variant={plan.id === "cineflow_weekly" ? "default" : "outline"} disabled={Boolean(busy || pending || active)} onClick={() => void buy(pack)}>
-            {busy === plan.id ? <Loader2 className="animate-spin" /> : active ? <Check /> : <CreditCard />}{active ? "Current plan" : plan.id === "cineflow_weekly" ? "Start Weekly" : "Subscribe"}
-          </Button>
+        const weekly = plan.id === "cineflow_weekly";
+        return <div key={plan.id} className={cn("flex flex-wrap items-center justify-between gap-3 rounded-md border bg-card p-4", weekly ? "border-primary bg-primary/5" : "border-border")}>
+          <PlanDetails plan={plan} price={ready ? ready.product.priceString : plan.price} period={period ?? plan.period} />
+          {ready ? <Button size="sm" variant={weekly ? "default" : "outline"} disabled={Boolean(busy || pending || active)} onClick={() => void buy(ready)}>
+            {busy === plan.id ? <Loader2 className="animate-spin" /> : active ? <Check /> : <CreditCard />}{active ? "Current plan" : weekly ? "Start Weekly" : "Subscribe"}
+          </Button> : loading ? <Button size="sm" variant={weekly ? "default" : "outline"} disabled><Loader2 className="animate-spin" />Connecting…</Button>
+            : <Button size="sm" variant={weekly ? "default" : "outline"} disabled={Boolean(busy)} onClick={() => void load()}><RefreshCw />Retry</Button>}
         </div>;
       })}
-    </div>)}
+      {loading && <p role="status" className="text-xs text-muted-foreground">Connecting to the App Store…</p>}
+    </div>}
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     <div className="flex flex-wrap gap-2">
       <Button size="sm" variant="outline" disabled={Boolean(busy)} onClick={() => void restore()}>{busy === "restore" ? <Loader2 className="animate-spin" /> : <RotateCcw />}Restore Purchases</Button>

@@ -81,7 +81,7 @@ describe("native purchase identity", () => {
     try {
       sdk.offerings.mockImplementationOnce(() => new Promise(() => {}));
       const result = expect(loadApplePackages("account-a")).rejects.toThrow("Loading Apple prices timed out");
-      await vi.advanceTimersByTimeAsync(30_000);
+      await vi.advanceTimersByTimeAsync(12_000);
       await result;
     } finally { vi.useRealTimers(); }
   });

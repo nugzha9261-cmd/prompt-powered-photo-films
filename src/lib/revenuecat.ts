@@ -19,7 +19,8 @@ function withTimeout<T>(task: Promise<T>, ms: number, stage: string): Promise<T>
   });
 }
 const SETUP_WAIT = 10_000;
-const STORE_WAIT = 30_000;
+// Plans stay visible while this runs, so the wait only delays the buy buttons.
+export const STORE_WAIT = 12_000;
 function nativeStep<T>(task: Promise<T>, stage: string) {
   return withTimeout(task, SETUP_WAIT, stage);
 }
