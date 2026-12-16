@@ -111,7 +111,7 @@ export function AppleSubscriptions() {
     {pending && <p role="status" className="flex items-start gap-2 text-sm text-muted-foreground"><Loader2 className="mt-0.5 size-4 shrink-0 animate-spin" />Apple purchase completed. Your credits are awaiting confirmation; don’t purchase again.</p>}
     {subscription.isError && <p role="alert" className="text-sm text-destructive">Couldn't check your subscription. <Button variant="link" size="sm" onClick={() => void subscription.refetch()}>Retry</Button></p>}
     {!subscription.data?.checkoutReady && !subscription.isPending && !subscription.isError && <p className="text-sm text-muted-foreground">New subscriptions are currently unavailable.</p>}
-    {subscription.data?.checkoutReady && <div className="space-y-2">
+    {(!subscription.data || subscription.data.checkoutReady) && <div className="space-y-2">
       {SUBSCRIPTION_PLANS.map((plan) => {
         const pack = packages.find((item) => item.product.identifier === plan.id);
         const period = pack?.product.subscriptionPeriod ? PERIODS[pack.product.subscriptionPeriod] : undefined;
@@ -120,13 +120,13 @@ export function AppleSubscriptions() {
         const weekly = plan.id === "cineflow_weekly";
         return <div key={plan.id} className={cn("flex flex-wrap items-center justify-between gap-3 rounded-md border bg-card p-4", weekly ? "border-primary bg-primary/5" : "border-border")}>
           <PlanDetails plan={plan} price={ready ? ready.product.priceString : plan.price} period={period ?? plan.period} />
-          {ready ? <Button size="sm" variant={weekly ? "default" : "outline"} disabled={Boolean(busy || pending || active)} onClick={() => void buy(ready)}>
+          {ready ? <Button size="sm" variant={weekly ? "default" : "outline"} disabled={Boolean(busy || pending || active || !subscription.data?.checkoutReady)} onClick={() => void buy(ready)}>
             {busy === plan.id ? <Loader2 className="animate-spin" /> : active ? <Check /> : <CreditCard />}{active ? "Current plan" : weekly ? "Start Weekly" : "Subscribe"}
-          </Button> : loading ? <Button size="sm" variant={weekly ? "default" : "outline"} disabled><Loader2 className="animate-spin" />Connecting…</Button>
+          </Button> : loading || subscription.isPending ? <Button size="sm" variant={weekly ? "default" : "outline"} disabled><Loader2 className="animate-spin" />Connecting…</Button>
             : <Button size="sm" variant={weekly ? "default" : "outline"} disabled={Boolean(busy)} onClick={() => void load()}><RefreshCw />Retry</Button>}
         </div>;
       })}
-      {loading && <p role="status" className="text-xs text-muted-foreground">Connecting to the App Store…</p>}
+      {(loading || subscription.isPending) && <p role="status" className="text-xs text-muted-foreground">Connecting to the App Store…</p>}
     </div>}
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     <div className="flex flex-wrap gap-2">
