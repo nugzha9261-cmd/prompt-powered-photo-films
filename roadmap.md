@@ -1,3 +1,8 @@
+# Subscription connection fix
+- [x] Bound the entire native catalog load and account verification to 12 seconds; signed-out users see sign-in guidance.
+- [x] Verify stalled account/catalog requests, retry and signed-out guidance (120 tests passed); signed-in 390px browser check confirms account timeout and Retry. Independent review found no retained issues.
+- [ ] Real Apple purchase verification — requires the owner's TestFlight device; no purchase from displayed fallback prices.
+
 # Weekly paywall and credit denomination
 - [x] Recommend and visually prioritize Weekly; retain honest renewal pricing and video allowances.
 - [x] Display all customer-facing balances, grants and costs in consistent larger units without changing purchasing power.

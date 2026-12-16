@@ -21,6 +21,10 @@ function withTimeout<T>(task: Promise<T>, ms: number, stage: string): Promise<T>
 const SETUP_WAIT = 10_000;
 // Plans stay visible while this runs, so the wait only delays the buy buttons.
 export const STORE_WAIT = 12_000;
+/** Covers the entire operation, including time waiting for native identity setup. */
+export function withSubscriptionDeadline<T>(task: Promise<T>, stage: string): Promise<T> {
+  return withTimeout(task, STORE_WAIT, stage);
+}
 function nativeStep<T>(task: Promise<T>, stage: string) {
   return withTimeout(task, SETUP_WAIT, stage);
 }
@@ -76,7 +80,7 @@ export function setPurchaseUser(userId: string | null) {
 }
 
 export function loadApplePackages(userId: string): Promise<PurchasesPackage[]> {
-  return serialized(async () => {
+  return withSubscriptionDeadline(serialized(async () => {
     const sdk = await sdkForUser(userId);
     const offerings = await withTimeout(sdk.getOfferings(), STORE_WAIT, "Loading Apple prices");
     if (desiredUser !== userId) throw new Error("Your account changed. Reopen Your credits.");
@@ -87,7 +91,7 @@ export function loadApplePackages(userId: string): Promise<PurchasesPackage[]> {
       throw new Error("Apple returned an incomplete subscription catalog. Please contact Support.");
     }
     return packages;
-  });
+  }), "Connecting to the App Store");
 }
 
 export function purchaseApplePackage(userId: string, pack: PurchasesPackage): Promise<MakePurchaseResult> {

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { APPLE_PUBLIC_SDK_KEY, loadApplePackages, purchaseWasCancelled, setPurchaseUser, supportsApplePurchases, validAppleCatalog } from "./revenuecat";
+import { APPLE_PUBLIC_SDK_KEY, loadApplePackages, purchaseWasCancelled, setPurchaseUser, supportsApplePurchases, validAppleCatalog, withSubscriptionDeadline } from "./revenuecat";
 
 const sdk = vi.hoisted(() => ({ configured: false, userId: "", configure: vi.fn(), login: vi.fn(), logout: vi.fn(), offerings: vi.fn(), check: vi.fn() }));
 vi.mock("@revenuecat/purchases-capacitor", () => ({
@@ -75,12 +75,35 @@ describe("native purchase identity", () => {
       expect(sdk.offerings).toHaveBeenCalledOnce();
     } finally { vi.useRealTimers(); }
   });
-  it("allows Apple price requests 30 seconds before timing out", async () => {
+  it("bounds the entire Apple connection to 12 seconds", async () => {
     await setPurchaseUser("account-a");
     vi.useFakeTimers();
     try {
       sdk.offerings.mockImplementationOnce(() => new Promise(() => {}));
-      const result = expect(loadApplePackages("account-a")).rejects.toThrow("Loading Apple prices timed out");
+      const result = expect(loadApplePackages("account-a")).rejects.toThrow("Connecting to the App Store timed out");
+      await vi.advanceTimersByTimeAsync(12_000);
+      await result;
+    } finally { vi.useRealTimers(); }
+  });
+  it("includes queued identity setup in the 12-second connection deadline", async () => {
+    vi.useFakeTimers();
+    try {
+      sdk.check.mockImplementationOnce(() => new Promise(() => {}));
+      const init = expect(setPurchaseUser("account-a")).rejects.toThrow("Checking iPhone purchases timed out");
+      sdk.offerings.mockImplementationOnce(() => new Promise(() => {}));
+      const result = expect(loadApplePackages("account-a")).rejects.toThrow("Connecting to the App Store timed out");
+      await vi.advanceTimersByTimeAsync(12_000);
+      await init;
+      await result;
+      // The native queue stays serialized; let its own store timeout release it.
+      await vi.advanceTimersByTimeAsync(10_000);
+    } finally { vi.useRealTimers(); }
+  });
+  it("ends a stalled account verification instead of leaving checkout pending", async () => {
+    vi.useFakeTimers();
+    try {
+      const result = expect(withSubscriptionDeadline(new Promise(() => {}), "Checking your CineFlow subscription"))
+        .rejects.toThrow("Checking your CineFlow subscription timed out");
       await vi.advanceTimersByTimeAsync(12_000);
       await result;
     } finally { vi.useRealTimers(); }

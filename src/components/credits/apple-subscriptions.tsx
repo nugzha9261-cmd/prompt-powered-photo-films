@@ -33,8 +33,8 @@ export function AppleSubscriptions() {
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
 
   const load = async () => {
-    if (!userId) { setLoading(false); return; }
     const version = ++requestVersion.current;
+    if (!userId) { setLoading(false); setPackages([]); setError(null); return; }
     setLoading(true); setError(null); setPackages([]);
     try {
       const next = await loadApplePackages(userId);
@@ -44,6 +44,11 @@ export function AppleSubscriptions() {
     } finally { if (mounted.current && version === requestVersion.current) setLoading(false); }
   };
   useEffect(() => { void load(); }, [userId]);
+
+  const retry = () => {
+    void load();
+    if (!subscription.data || subscription.isError) void subscription.refetch();
+  };
 
   const refresh = async () => {
     await Promise.all([
@@ -107,10 +112,11 @@ export function AppleSubscriptions() {
   return <section className="space-y-4 border-t border-border pt-4" aria-label="Apple subscriptions">
     <h2 className="font-display text-xl">CineFlow Premium</h2>
     <p className="text-sm text-muted-foreground">Up to 5 seconds · {formatCredits(editCreditCost(5))} credits<br />Over 5 and up to 10 seconds · {formatCredits(editCreditCost(10))} credits</p>
+    {!userId && <p className="text-sm text-muted-foreground">Sign in to choose a plan. <Button asChild variant="link" size="sm"><Link to="/auth">Sign in to subscribe</Link></Button></p>}
     {subscription.data?.premium && <p className="flex items-center gap-2 text-sm text-primary"><Check className="size-4" />Premium active · clean exports</p>}
     {pending && <p role="status" className="flex items-start gap-2 text-sm text-muted-foreground"><Loader2 className="mt-0.5 size-4 shrink-0 animate-spin" />Apple purchase completed. Your credits are awaiting confirmation; don’t purchase again.</p>}
-    {subscription.isError && <p role="alert" className="text-sm text-destructive">Couldn't check your subscription. <Button variant="link" size="sm" onClick={() => void subscription.refetch()}>Retry</Button></p>}
-    {!subscription.data?.checkoutReady && !subscription.isPending && !subscription.isError && <p className="text-sm text-muted-foreground">New subscriptions are currently unavailable.</p>}
+    {userId && subscription.isError && <p role="alert" className="text-sm text-destructive">{subscription.error instanceof Error ? subscription.error.message : "Couldn't check your subscription."} <Button variant="link" size="sm" onClick={retry}>Retry connection</Button></p>}
+    {userId && !subscription.data?.checkoutReady && !subscription.isPending && !subscription.isError && <p className="text-sm text-muted-foreground">New subscriptions are currently unavailable.</p>}
     {(!subscription.data || subscription.data.checkoutReady) && <div className="space-y-2">
       {SUBSCRIPTION_PLANS.map((plan) => {
         const pack = packages.find((item) => item.product.identifier === plan.id);
@@ -120,18 +126,20 @@ export function AppleSubscriptions() {
         const weekly = plan.id === "cineflow_weekly";
         return <div key={plan.id} className={cn("flex flex-wrap items-center justify-between gap-3 rounded-md border bg-card p-4", weekly ? "border-primary bg-primary/5" : "border-border")}>
           <PlanDetails plan={plan} price={ready ? ready.product.priceString : plan.price} period={period ?? plan.period} />
-          {ready ? <Button size="sm" variant={weekly ? "default" : "outline"} disabled={Boolean(busy || pending || active || !subscription.data?.checkoutReady)} onClick={() => void buy(ready)}>
+          {!userId ? <Button asChild size="sm" variant={weekly ? "default" : "outline"}><Link to="/auth">Sign in to subscribe</Link></Button>
+            : subscription.isError ? <Button size="sm" variant={weekly ? "default" : "outline"} disabled={Boolean(busy || pending)} onClick={retry}><RefreshCw />Retry</Button>
+            : ready ? <Button size="sm" variant={weekly ? "default" : "outline"} disabled={Boolean(busy || pending || active || !subscription.data?.checkoutReady)} onClick={() => void buy(ready)}>
             {busy === plan.id ? <Loader2 className="animate-spin" /> : active ? <Check /> : <CreditCard />}{active ? "Current plan" : weekly ? "Start Weekly" : "Subscribe"}
           </Button> : loading || subscription.isPending ? <Button size="sm" variant={weekly ? "default" : "outline"} disabled><Loader2 className="animate-spin" />Connecting…</Button>
-            : <Button size="sm" variant={weekly ? "default" : "outline"} disabled={Boolean(busy)} onClick={() => void load()}><RefreshCw />Retry</Button>}
+            : <Button size="sm" variant={weekly ? "default" : "outline"} disabled={Boolean(busy || pending)} onClick={retry}><RefreshCw />Retry</Button>}
         </div>;
       })}
-      {(loading || subscription.isPending) && <p role="status" className="text-xs text-muted-foreground">Connecting to the App Store…</p>}
+      {userId && !subscription.isError && (loading || subscription.isPending) && <p role="status" className="text-xs text-muted-foreground">Connecting to the App Store…</p>}
     </div>}
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     <div className="flex flex-wrap gap-2">
-      <Button size="sm" variant="outline" disabled={Boolean(busy)} onClick={() => void restore()}>{busy === "restore" ? <Loader2 className="animate-spin" /> : <RotateCcw />}Restore Purchases</Button>
-      <Button size="sm" variant="ghost" disabled={Boolean(busy)} onClick={() => void manage()}><ExternalLink />Manage Subscription</Button>
+      <Button size="sm" variant="outline" disabled={Boolean(!userId || busy || pending)} onClick={() => void restore()}>{busy === "restore" ? <Loader2 className="animate-spin" /> : <RotateCcw />}Restore Purchases</Button>
+      <Button size="sm" variant="ghost" disabled={Boolean(!userId || busy)} onClick={() => void manage()}><ExternalLink />Manage Subscription</Button>
     </div>
     <p className="text-xs leading-5 text-muted-foreground">Payment is charged to your Apple account. Subscriptions renew automatically unless canceled at least 24 hours before the current period ends. Your account is charged for renewal within 24 hours before that period ends. Manage or cancel in Apple account settings. Credits are granted for each paid period, carry over, and remain after refunds. Longer clips are charged per section. Restoring does not grant credits again.</p>
     <div className="flex flex-wrap gap-4 text-xs text-muted-foreground"><Link className="underline" to="/privacy">Privacy policy</Link><Link className="underline" to="/terms">Terms of use</Link><Link className="underline" to="/support">Support</Link></div>
